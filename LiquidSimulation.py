@@ -1,165 +1,99 @@
-# Functions for setting liquid simulation using manta flow 
+"""Bake a Mantaflow liquid with a mesh flow source and a vessel collider."""
 
-###############################Dependcies######################################################################################3
+from pathlib import Path
 
 import bpy
-import math
 import numpy as np
-import bmesh
-import os
-import shutil
-import random
-import json
-import sys
-sys.path.append("/home/breakeroftime/Desktop/Simulations/ModularVesselContent")
-sys.path.append(os.getcwd())
-import VesselGeneration as VesselGen
-import LiquidSimulation as LiquidSim
-
-#####################################################################################################################
-def RandPow(n):
-    r=1
-    for i in range(int(n)):
-        r*=np.random.rand()
-    return r
 
 
-###############################################################################################################################
-
-###############################################################################################################################
-
-#             Turn Object into Liquid  (apply for vessel content)
-
-###############################################################################################################################
-###############################################################################################################################
-def TurnToLiquid(name,VesselThinkness):
-    print("================= Turning object "+name+" into liquid flow==================================") 
-
-    bpy.ops.object.select_all(action="DESELECT")
-    bpy.data.objects[name].select_set(True)
-    #bpy.context.scene.objects.active = bpy.data.objects["supershape"]
-    bpy.context.view_layer.objects.active = bpy.data.objects[name]
-    bpy.ops.object.modifier_add(type='FLUID')
-    bpy.context.object.modifiers["Fluid"].fluid_type = 'FLOW'
-    bpy.context.object.modifiers["Fluid"].flow_settings.flow_type = 'LIQUID'
-    #bpy.context.object.modifiers["Fluid"].flow_settings.flow_behavior = 'INFLOW' # Constant flow
-    bpy.context.object.modifiers["Fluid"].flow_settings.flow_behavior = 'GEOMETRY' # Object turn to fluid
-    #-------------------------Set random velcity---------------------------------------------------------------
-    if np.random.rand()<0.85:
-        bpy.context.object.modifiers["Fluid"].flow_settings.use_initial_velocity = True
-    else:
-         bpy.context.object.modifiers["Fluid"].flow_settings.use_initial_velocity = False
-    if np.random.rand()<0.75: # Set Random velcocity
-        bpy.context.object.modifiers["Fluid"].flow_settings.velocity_normal = 12*np.random.rand()*VesselThinkness
-    if np.random.rand()<0.4: # Set randmo ve;lcity
-        bpy.context.object.modifiers["Fluid"].flow_settings.velocity_coord[0] = (6*np.random.rand()-3)*VesselThinkness # Use vessel thinkness to limit velocity otherwise particles will diffuse trough vessel walls
-        bpy.context.object.modifiers["Fluid"].flow_settings.velocity_coord[1] = (6*np.random.rand()-3)*VesselThinkness
-        bpy.context.object.modifiers["Fluid"].flow_settings.velocity_coord[2] = np.random.rand()*2*VesselThinkness
-###############################################################################################################################
-
-#                        Create Liquid Domain set liquid parameters
-
-###############################################################################################################################
-def TurnToDoman(name,CatcheFolder,Bake,EndFrame,resolution=48,MaxTimeStep=15,MinTimeStep=4,Smooth=True):
-    print("================= Turning object "+name+" into liquid domain==================================")     
-    if os.path.exists(CatcheFolder):
-         shutil.rmtree(CatcheFolder)# Clean catche data
-         
-#----------------------Select object----------------------------------------------------------------------------
-    bpy.ops.object.select_all(action="DESELECT")
-    bpy.data.objects[name].select_set(True)
-    #bpy.context.scene.objects.active = bpy.data.objects["supershape"]
-    bpy.context.view_layer.objects.active = bpy.data.objects[name]
-#------------------Turn to liquid domain---------------------------------------------------------
-    bpy.ops.object.modifier_add(type='FLUID')
-    bpy.context.object.modifiers["Fluid"].fluid_type = 'DOMAIN'
-    bpy.context.object.modifiers["Fluid"].domain_settings.domain_type = 'LIQUID'
-    #bpy.context.object.modifiers["Fluid"].flow_settings.flow_type = 'SMOKE'
-#----------------------------Set liquid parameters------------------------------------------------------
-    bpy.context.object.modifiers["Fluid"].domain_settings.use_diffusion = True
-    bpy.context.object.modifiers["Fluid"].domain_settings.cache_type = 'ALL'
-    #bpy.ops.fluid.free_all() # Free all data
-    bpy.context.object.modifiers["Fluid"].domain_settings.cache_frame_start = 0
-    bpy.context.object.modifiers["Fluid"].domain_settings.cache_frame_end = EndFrame
-    bpy.context.object.modifiers["Fluid"].domain_settings.resolution_max = resolution
-    bpy.context.object.modifiers["Fluid"].domain_settings.timesteps_max = MaxTimeStep
-    bpy.context.object.modifiers["Fluid"].domain_settings.timesteps_min = MinTimeStep
-
-    bpy.context.object.modifiers["Fluid"].domain_settings.use_mesh = True
-    bpy.context.object.modifiers["Fluid"].domain_settings.cache_directory = CatcheFolder
-    if np.random.rand()<0.4:
-          bpy.context.object.modifiers["Fluid"].domain_settings.viscosity_base = 1
-          bpy.context.object.modifiers["Fluid"].domain_settings.viscosity_exponent = 6 # water
-    else:
-          bpy.context.object.modifiers["Fluid"].domain_settings.viscosity_exponent = np.random.randint(6)+2
-          bpy.context.object.modifiers["Fluid"].domain_settings.viscosity_base = 1+np.random.rand()*5
-    if np.random.rand()<0.11:
-         bpy.context.object.modifiers["Fluid"].domain_settings.surface_tension = np.random.rand()*10
-
-        
-    bpy.context.object.modifiers["Fluid"].domain_settings.mesh_particle_radius = 1+np.random.rand()*1.3
-
-    if np.random.rand()<0.12:
-        bpy.context.object.modifiers["Fluid"].domain_settings.mesh_smoothen_pos = np.random.rand()*2
-        bpy.context.object.modifiers["Fluid"].domain_settings.mesh_smoothen_neg = np.random.rand()*2
-        
-    if np.random.rand()<0.06:
-        bpy.context.object.modifiers["Fluid"].domain_settings.mesh_concave_upper = np.random.rand()*1 + 0.2 #***************************
-        bpy.context.object.modifiers["Fluid"].domain_settings.mesh_concave_lower = np.random.rand()*1 + 0.2 #*****************************
-    if np.random.rand()<0.14:
-          bpy.context.object.modifiers["Fluid"].domain_settings.use_foam_particles = True
-    if np.random.rand()<0.14:
-            bpy.context.object.modifiers["Fluid"].domain_settings.use_bubble_particles = True
-    if np.random.rand()<0.14:
-           bpy.context.object.modifiers["Fluid"].domain_settings.use_spray_particles = True
+# Attach a fluid modifier and set the object's simulation role.
+def _fluid(obj, kind):
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    modifier = obj.modifiers.new("Fluid", 'FLUID')
+    modifier.fluid_type = kind
+    bpy.context.view_layer.update()
+    return modifier
 
 
+# Bake the liquid simulation and return a surface mesh for each requested frame.
+def bake(vessel, source, radius, height, wall, cache, frames, resolution):
+    scene = bpy.context.scene
+    scene.frame_start = 1
+    scene.frame_end = max(frames)
+    scene.frame_set(1)
+    rand = np.random.rand
+    flow = _fluid(source, 'FLOW').flow_settings
+    flow.flow_type = 'LIQUID'
+    flow.flow_behavior = 'GEOMETRY'
+    flow.use_initial_velocity = rand() < 0.85
+    if rand() < 0.75:
+        flow.velocity_normal = 12 * rand() * wall
+    if rand() < 0.4:
+        flow.velocity_coord = ((6 * rand() - 3) * wall, (6 * rand() - 3) * wall, 2 * rand() * wall)
 
+    collider = _fluid(vessel, 'EFFECTOR')
+    collider.effector_settings.surface_distance = 0.39
 
-    
-    if np.random.rand()<0.4:
-         bpy.context.object.modifiers["Fluid"].domain_settings.flip_ratio = np.random.rand()
-    else:
-        bpy.context.object.modifiers["Fluid"].domain_settings.flip_ratio = 0.97
-        
-#================Bake flow start simulation (this can take a long time and cause crash===============================        
-    print("Baking Fluid")
-    if Bake==True: bpy.ops.fluid.bake_all() 
-    print("Done Baking")
-    
-#==================Smooth liquid mesh==============================================================================    
-    if Smooth:
-        print("Smoothing liquid")
-        bpy.ops.object.modifier_add(type='SUBSURF')
-        if np.random.rand()<0.8:
-             print("Smoothing liquid mode 2")
-        bpy.ops.object.shade_smooth() # smooth 
-#    bpy.ops.object.modifier_add(type='SUBSURF')
-#    bpy.ops.object.shade_smooth() # smooth 
-#    #py.context.object.hide_viewport = True
-###############################################################################################################################
+    # Fit the grid to the vessel with room for splashes and a few cells below it.
+    margin = max(2 * radius, height) * 0.12
+    bpy.ops.mesh.primitive_cube_add(size=2, location=(0, 0, height * 0.6))
+    domain = bpy.context.object
+    domain.name = "LiquidDomain"
+    domain.scale = (radius + margin, radius + margin, height * 0.6 + margin)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    settings = _fluid(domain, 'DOMAIN').domain_settings
+    settings.domain_type = 'LIQUID'
+    settings.cache_type = 'ALL'
+    settings.cache_directory = str(Path(cache).resolve())
+    settings.cache_frame_start = 1
+    settings.cache_frame_end = max(frames)
+    settings.resolution_max = resolution
+    settings.timesteps_max = np.random.randint(5, 19)
+    settings.timesteps_min = 4
+    settings.use_mesh = True
+    settings.use_diffusion = True
+    settings.viscosity_base = 1
+    settings.viscosity_exponent = 6
+    if rand() >= 0.4:
+        settings.viscosity_exponent = np.random.randint(2, 8)
+        settings.viscosity_base = 1 + rand() * 5
+    if rand() < 0.11:
+        settings.surface_tension = rand() * 10
+    settings.mesh_particle_radius = 1 + rand() * 1.3
+    if rand() < 0.12:
+        settings.mesh_smoothen_pos = np.random.randint(2)
+        settings.mesh_smoothen_neg = np.random.randint(2)
+    if rand() < 0.06:
+        settings.mesh_concave_upper = rand() + 0.2
+        settings.mesh_concave_lower = rand() + 0.2
+    settings.use_foam_particles = rand() < 0.14
+    settings.use_bubble_particles = rand() < 0.14
+    settings.use_spray_particles = rand() < 0.14
+    settings.flip_ratio = rand() if rand() < 0.4 else 0.97
 
-#              Turn object to liquid effector (apply for vessel)
+    bpy.context.view_layer.update()
+    print(f"Baking liquid through frame {max(frames)} at resolution {resolution}", flush=True)
+    if 'FINISHED' not in bpy.ops.fluid.bake_all() or not settings.has_cache_baked_mesh:
+        raise RuntimeError("Mantaflow did not complete the liquid mesh bake")
 
-###############################################################################################################################
-def TurnToEffector(name,SurfaceDisance):
-     print("================= Turning object "+name+"  into liquid effector (vessel)==================================") 
+    # Freeze evaluated surfaces before changing the collider or removing the cache.
+    # The rendered geometry and the exported GLB then use the exact same mesh.
+    surfaces = {}
+    for frame in frames:
+        scene.frame_set(frame)
+        graph = bpy.context.evaluated_depsgraph_get()
+        evaluated = domain.evaluated_get(graph)
+        if len(evaluated.data.vertices) <= 8:
+            raise RuntimeError(f"No liquid surface at frame {frame}. Increase --fluid-resolution.")
+        mesh = bpy.data.meshes.new_from_object(evaluated, depsgraph=graph)
+        mesh.shade_smooth()
+        mesh.transform(domain.matrix_world)
+        surfaces[frame] = mesh
+        print(f"Frame {frame} has {len(mesh.vertices)} liquid vertices", flush=True)
 
-     bpy.ops.object.select_all(action="DESELECT")
-     bpy.data.objects[name].select_set(True)
-     bpy.context.view_layer.objects.active = bpy.data.objects[name]
-     bpy.ops.object.modifier_add(type='FLUID')
-     bpy.context.object.modifiers["Fluid"].fluid_type = 'EFFECTOR'
-     bpy.context.object.modifiers["Fluid"].effector_settings.surface_distance = SurfaceDisance#0.101
-#############################################################################################################
-
-#         Create cube for the liquid domain
-
-##############################################################################################################
-
-def CreateDomainCube(name,scale):
-       print("================= Creating liquid domain CUBE: "+name+"=========================================================")
-       bpy.ops.mesh.primitive_cube_add(size=2, enter_editmode=False, align='WORLD', location=(0, 0, int(scale[2]/2)), scale=scale)
-       OriginName=bpy.context.object.name
-       bpy.context.object.name = name
-       bpy.data.meshes[OriginName].name = name
+    bpy.data.objects.remove(domain, do_unlink=True)
+    bpy.data.objects.remove(source, do_unlink=True)
+    vessel.modifiers.remove(collider)
+    return surfaces

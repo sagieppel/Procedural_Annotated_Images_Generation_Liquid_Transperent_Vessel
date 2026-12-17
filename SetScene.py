@@ -1,236 +1,99 @@
+"""Build the world, ground and camera from a clean Blender scene."""
 
-# Set Scene create and set camera, set background, set ground plane, clean scene
-
-###############################Dependcies######################################################################################3
+import math
+from pathlib import Path
+import random
 
 import bpy
-import math
+from mathutils import Vector
 import numpy as np
-import bmesh
-import os
-import shutil
-import random
-import json
-import sys
-filepath = bpy.data.filepath
-directory = os.path.dirname(filepath)
-#sys.path.append("/home/breakeroftime/Desktop/Simulations/ModularVesselContent")
-sys.path.append(directory)
-os.chdir(directory)
-import VesselGeneration as VesselGen
-import LiquidSimulation as LiquidSim
-import MaterialsHandling as Materials
-import ObjectsHandling as Objects
-import RenderingAndSaving as RenderSave
-#####################################################################################3
-
-# Random multiply
-
-#####################################################################################################################
-def RandPow(n):
-    r=1
-    for i in range(int(n)):
-        r*=np.random.rand()
-    return r
 
 
-###############################################################################################################################
+# Set up world lighting with a random HDRI and an optional solid color.
+def AddBackground(hdr_dir):
+    paths = sorted(p for p in Path(hdr_dir).iterdir() if p.suffix.lower() in {".hdr", ".exr"})
+    if not paths:
+        raise ValueError(f"No HDRI files in {hdr_dir}")
 
-##==============Clean secene remove  all objects currently on the schen============================================
+    world = bpy.data.worlds.new("World")
+    bpy.context.scene.world = world
+    tree = world.node_tree
+    tree.nodes.clear()
+    coords = tree.nodes.new('ShaderNodeTexCoord')
+    mapping = tree.nodes.new('ShaderNodeMapping')
+    texture = tree.nodes.new('ShaderNodeTexEnvironment')
+    background = tree.nodes.new('ShaderNodeBackground')
+    solid = tree.nodes.new('ShaderNodeBackground')
+    mix = tree.nodes.new('ShaderNodeMixShader')
+    output = tree.nodes.new('ShaderNodeOutputWorld')
+    for index, node in enumerate((coords, mapping, texture, background, mix, output)):
+        node.location = (index * 300 - 1200, 0)
+    solid.location = (-300, 200)
+    tree.links.new(coords.outputs["Generated"], mapping.inputs["Vector"])
+    tree.links.new(mapping.outputs["Vector"], texture.inputs["Vector"])
+    tree.links.new(texture.outputs["Color"], background.inputs["Color"])
+    # Both Mix Shader inputs are labeled "Shader" in Blender.
+    first, second = [socket for socket in mix.inputs if socket.type == 'SHADER']
+    tree.links.new(solid.outputs["Background"], first)
+    tree.links.new(background.outputs["Background"], second)
+    tree.links.new(mix.outputs["Shader"], output.inputs["Surface"])
 
-###############################################################################################################################
-
-def CleanScene():
-    for bpy_data_iter in (
-            bpy.data.objects,
-            bpy.data.meshes,
-            bpy.data.cameras,
-    ):
-        for id_data in bpy_data_iter:
-            bpy_data_iter.remove(id_data)
-    print("=================Cleaning scene deleting all objects==================================")     
-    bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.object.delete()
-
-    allMeshes=[]
-    for mes in bpy.data.meshes:
-       allMeshes.append(mes)
-       print("Deleting Mesh:")
-       print(mes)
-    for mes in allMeshes:
-        bpy.data.meshes.remove(mes)
-
-################################################################################################################################3
-
-
-#            Set random background HDRI from the HDRI Folder (note this function use existing node structure in the blender file)
-
-
-#####################################################################################################################################3
-def AddBackground(hdr_dir): 
-    print("=================Load random background hdri from "+hdr_dir+" to scene==================================")     
-   
-    names=[]
-    import os
-#------------------------------------Create list with all hdri files in the folder-------------------------------------
-    for hname in os.listdir(hdr_dir): 
-       if ".hdr" in hname:
-             names.append(hname)
-             print(hname)
-             bpy.ops.image.open(filepath=hdr_dir+"/"+hname, directory=hdr_dir, files=[{"name":hname, "name":hname}], show_multiview=False)
-            # bpy.ops.image.open(filepath="C:\\Users\\Sagi\\Documents\\BLENDER_HDRI\\flower_hillside_2k.hdr", directory="C:\\Users\\Sagi\\Documents\\BLENDER_HDRI\\", files=[{"name":"flower_hillside_2k.hdr", "name":"flower_hillside_2k.hdr"}], show_multiview=False)
-
-#-------------------------------Load random hdri from the list----------------------------------------------------
-    u=np.random.randint(len(names))
-    print("Background picked:"+names[u])
-    bpy.data.worlds["World"].node_tree.nodes["Environment Texture"].image=bpy.data.images[names[u]]
-    
-#===================================Set random rotation scale/Intensitiy properties for the hdri==========================    
-    
-#---------------------------Set uniform or hdri background--------------------------------------------    
-    bpy.data.worlds["World"].node_tree.nodes["Background.002"].inputs[0].default_value = (np.random.rand(), np.random.rand(), np.random.rand(), 1)
-
-    bpy.data.worlds["World"].node_tree.nodes["Mix Shader.001"].inputs[0].default_value = 1
-    if np.random.rand()<0.09:
-        bpy.data.worlds["World"].node_tree.nodes["Mix Shader.001"].inputs[0].default_value = np.random.rand()
-        bpy.data.worlds["World"].node_tree.nodes["Background.002"].inputs[0].default_value = (np.random.rand(), np.random.rand(), np.random.rand(), 1)
-    if np.random.rand()<0.02:
-        bpy.data.worlds["World"].node_tree.nodes["Mix Shader.001"].inputs[0].default_value = 0
-   
-#----------------------Set Background intensity---------------------------------------------------------    
-    if np.random.rand()<0.8:
-       bpy.data.worlds["World"].node_tree.nodes["Background.001"].inputs[1].default_value = 5*RandPow(3)+1
-    else:
-       bpy.data.worlds["World"].node_tree.nodes["Background.001"].inputs[1].default_value = 1/(5*RandPow(3)+1)
-  
-#--------------Rotation-----------------------------------------------   
-    bpy.data.worlds["World"].node_tree.nodes["Mapping"].inputs[2].default_value=(0,3.14,0)# Rotating
-    bpy.data.worlds["World"].node_tree.nodes["Mapping"].inputs[2].default_value[2] = np.random.rand()*6.28
-    if np.random.rand()<0.30:
-       bpy.data.worlds["World"].node_tree.nodes["Mapping"].inputs[2].default_value[0] = +(np.random.rand()/4-1/8)*6.28
-       bpy.data.worlds["World"].node_tree.nodes["Mapping"].inputs[2].default_value[1] = +(np.random.rand()/4-1/8)*6.28
-
-    bpy.data.worlds["World"].node_tree.nodes["Mapping"].inputs[3].default_value=(1,1,1)
-#--------------Scale--------------------------    
-    Scale=5*np.random.rand()**2+1
-    if np.random.rand()<0.15:
-        bpy.data.worlds["World"].node_tree.nodes["Mapping"].inputs[3].default_value=(Scale,Scale,Scale)
-    if np.random.rand()<0.15:
-        bpy.data.worlds["World"].node_tree.nodes["Mapping"].inputs[3].default_value=(1/Scale,1/Scale,1/Scale)
-    
+    rand = np.random.rand
+    texture.image = bpy.data.images.load(str(random.choice(paths)))
+    solid.inputs["Color"].default_value = (*rand(3), 1)
+    mix.inputs["Factor"].default_value = rand() if rand() < 0.09 else 1
+    if rand() < 0.02:
+        mix.inputs["Factor"].default_value = 0
+    strength = 1 + 5 * np.prod(rand(3))
+    background.inputs["Strength"].default_value = strength if rand() < 0.8 else 1 / strength
+    x, y = np.random.uniform(-math.pi / 4, math.pi / 4, 2) if rand() < 0.30 else (0, 0)
+    mapping.inputs["Rotation"].default_value = (x, y, rand() * math.tau)
+    if rand() < 0.3:
+        scale = 5 * rand() ** 2 + 1
+        mapping.inputs["Scale"].default_value = (scale if rand() < 0.5 else 1 / scale,) * 3
 
 
+# Create a randomly scaled and rotated ground plane.
+def AddGroundPlane(name="Ground", x0=0, y0=0, z0=0, sx=10, sy=10):
+    bpy.ops.mesh.primitive_plane_add(size=2, location=(x0, y0, z0))
+    plane = bpy.context.object
+    plane.name = name
+    plane.scale = (sx * (np.random.rand() * 4 + 2), sy * (np.random.rand() * 4 + 2), 1)
+    plane.rotation_euler.z = np.random.rand() * math.pi
+    plane.modifiers.new('Solidify', 'SOLIDIFY')
+    return plane
 
-#############################################################################################################
 
-#                    Create ground plane 
-
-####################Add Ground/floor Plane######################################################################################
-def AddGroundPlane(name="Ground",x0=0,y0=0,z0=0,sx=10,sy=10): # sz x0,y0 are cordinates sx,sy are scale
-    print("================= Creating Ground Plane "+name+"=========================================================")
-    bpy.ops.mesh.primitive_plane_add(size=2, enter_editmode=False,scale=(sx,sy,0), location=(x0, y0, z0))
-    bpy.context.object.location[0] = x0
-    bpy.context.object.location[1] = y0
-    bpy.context.object.location[2] = z0
-
-    bpy.context.object.scale[0] = sx*(np.random.rand()*4+2)
-    bpy.context.object.scale[1] = sy*(np.random.rand()*4+2)
-    bpy.context.object.rotation_euler[2] = np.random.rand()*3.144
-
-    OriginName=bpy.context.object.name
-    bpy.context.object.name = name
-    bpy.data.meshes[OriginName].name = name
-    bpy.context.object.cycles.use_adaptive_subdivision = True# Allow bumpiness only work at experimental setting optional
-    bpy.ops.object.modifier_add(type='SOLIDIFY')
-
-    return bpy.context.object.scale[0], bpy.context.object.scale[1]
-    
-##############################################################################################################################
-
-#                   Write camera parameters to dicitonary (for saving to file)
-
-##############################################################################################################################   
+# Collect the active camera settings and render dimensions for export.
 def CameraParamtersToDictionary():
-   # https://mcarletti.github.io/articles/blenderintrinsicparams/
-   #https://www.rojtberg.net/1601/from-blender-to-opencv-camera-and-back/
-    dic={}
-    dic['name']=bpy.context.object.name #= name    
-    dic['Focal Length']=bpy.context.object.data.lens #= lens
-    dic['Location']=bpy.context.scene.camera.location[:]#=location
-    dic['Rotation']=bpy.context.scene.camera.rotation_euler[:]#=rotation
-    dic['Perseption']=bpy.context.scene.camera.data.type #= 'PERSP'
-    dic['shift_x']=bpy.context.scene.camera.data.shift_x#=shift_x
-    dic['shift_y']=bpy.context.scene.camera.data.shift_y#=shift_y
-    dic['sensor_width']=bpy.context.object.data.sensor_width 
-    dic['sensor_height']=bpy.context.object.data.sensor_height
-    dic['sensor_fit']=bpy.context.object.data.sensor_fit
-    dic['resolution_y']=bpy.context.scene.render.resolution_y 
-    dic['resolution_x']=bpy.context.scene.render.resolution_x 
-    dic['pixel_aspect_x']=bpy.context.scene.render.pixel_aspect_x
-    dic['pixel_aspect_y']=bpy.context.scene.render.pixel_aspect_y  
-    dic['resolution_percentage']=bpy.context.scene.render.resolution_percentage
-    dic['scale']=bpy.context.object.scale[:]
+    scene = bpy.context.scene
+    camera = scene.camera
+    data = camera.data
+    return {
+        "name": camera.name, "Focal Length": data.lens, "Location": camera.location[:],
+        "Rotation": camera.rotation_euler[:], "Perseption": data.type,
+        "shift_x": data.shift_x, "shift_y": data.shift_y, "sensor_width": data.sensor_width,
+        "sensor_height": data.sensor_height, "sensor_fit": data.sensor_fit,
+        "resolution_y": scene.render.resolution_y, "resolution_x": scene.render.resolution_x,
+        "pixel_aspect_x": scene.render.pixel_aspect_x, "pixel_aspect_y": scene.render.pixel_aspect_y,
+        "resolution_percentage": scene.render.resolution_percentage, "scale": camera.scale[:],
+    }
 
-    return dic
 
-        
-##############################################################################################################################
-
-#                   Add Camera to scene
-
-##############################################################################################################################   
-def SetCamera(name="Camera", lens = 32, location=(0,0,0),rotation=(0, 0, 0),shift_x=0,shift_y=0):
-    
-    #=================Set Camera================================
-    
-    bpy.ops.object.camera_add(enter_editmode=False, align='VIEW', location=location, rotation=rotation)
-    bpy.context.object.name = name    
-    bpy.context.object.data.lens = lens
-
-    bpy.context.scene.camera = bpy.context.object
-    bpy.context.scene.camera.location=location
-    bpy.context.scene.camera.rotation_euler=rotation
-    bpy.context.scene.camera.data.type = 'PERSP'
-    bpy.context.scene.camera.data.shift_x=shift_x
-    bpy.context.scene.camera.data.shift_y=shift_y
-
-##############################################################################
-   
-#    Change Camera properties location and angle
-
-########################################################################################
-def ChangeCamera(name="Camera", lens = 32, location=(0,0,0),rotation=(0, 0, 0),shift_x=0,shift_y=0):
-    bpy.ops.object.select_all(action="DESELECT")
-    bpy.data.objects[name].select_set(True)
-    bpy.context.view_layer.objects.active = bpy.data.objects[name] 
-    
-    bpy.context.object.data.lens = lens
-    bpy.context.scene.camera = bpy.context.object
-    bpy.context.scene.camera.location=location
-    bpy.context.scene.camera.rotation_euler=rotation
-    bpy.context.scene.camera.data.type = 'PERSP'
-    bpy.context.scene.camera.data.shift_x=shift_x
-    bpy.context.scene.camera.data.shift_y=shift_y
-########################################################################################################
-
-# Randomly set camera position (so it will look at the vessel)
-
-#################################################################
-def RandomlySetCameraPos(name,VesWidth,VesHeight):
-     print("Randomly set camera position")
-     MinDist=np.max([VesWidth,VesHeight])
-     R=np.random.rand()*MinDist*4+MinDist*3 
-  #   R=np.random.rand()*MinDist*3.5+MinDist*2.5
-     print('R='+str(R)+"  MinDist="+str(MinDist))
-     Ang=(1.0-1.1*np.random.rand()*np.random.rand())*3.14/2 
-     x=0
-     y=np.sin(Ang)*R+np.random.rand()*VesWidth-VesWidth/2
-     z=np.cos(Ang)*R+VesHeight*np.random.rand()
-     rotx=Ang
-     rotz=3.14159
-     roty=(0.5*np.random.rand()-0.5*np.random.rand())*np.random.rand()
-    
-     Focal=50 #(np.random.rand()*5+2)*R/np.max([VesWidth,VesHeight])
-     shift_x=0#0.2-np.random.rand()*0.4
-     shift_y=0#0.2-np.random.rand()*0.4
-     SetCamera(name="Camera", lens = Focal, location=(x,y,z),rotation=(rotx, roty, rotz),shift_x=shift_x,shift_y=shift_y)
+# Position the camera above the rim and aim it at the vessel center.
+def RandomlySetCameraPos(name, VesWidth, VesHeight):
+    # Frame the entire bounding sphere, including wide vessels and close views.
+    center = Vector((0, 0, VesHeight / 2))
+    radius = math.hypot(VesWidth, VesHeight / 2)
+    distance = radius * np.random.uniform(3.3, 5.5)
+    # Keep the camera above the rim so the opening remains visible in the depth pass.
+    angle = np.random.uniform(math.asin(VesHeight / (2 * distance)) + 0.1, 1.5)
+    offset = Vector((0, math.cos(angle), math.sin(angle))) * distance
+    bpy.ops.object.camera_add(location=center + offset)
+    camera = bpy.context.object
+    camera.name = name
+    camera.data.lens = 50
+    camera.data.clip_end = max(1000, distance * 5)
+    camera.rotation_euler = (-offset).to_track_quat('-Z', 'Y').to_euler()
+    camera.rotation_euler.rotate_axis('Z', np.random.uniform(-0.2, 0.2))
+    bpy.context.scene.camera = camera

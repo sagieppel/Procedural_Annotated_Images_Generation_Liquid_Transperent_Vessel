@@ -1,8 +1,3 @@
-while true
-do
-   echo "Running blender"
-   blender DatasetGenerationSingleFile.blend -b -P DatasetGenerationSingleFile.py 
-   echo "Crushed"
-done
-
-
+#!/bin/sh
+set -eu
+exec sh "$(dirname -- "$0")/../../Run.sh" "$@"

@@ -1,0 +1,13 @@
+# Local renders and release packages
+/Output/
+/Release/
+
+# Blender backups
+*.blend[0-9]*
+
+# Local development
+__pycache__/
+*.py[cod]
+.venv/
+.idea/
+.DS_Store
