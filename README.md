@@ -8,7 +8,8 @@ Each sample shows the vessel with its contents and the contents alone. It also i
 
 For more details, see the paper [Predicting 3D shapes, masks, and properties of materials, liquids, and objects inside transparent containers, using the TransProteus CGI dataset](https://arxiv.org/pdf/2109.07577).
 
-### Updated for Blender 5.3
+### **Updated for Blender 5.3
+
 
 
 ![Examples from the dataset](Figure1.jpg)
