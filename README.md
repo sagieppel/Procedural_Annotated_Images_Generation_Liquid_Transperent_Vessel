@@ -10,6 +10,8 @@ For more details, see the paper [Predicting 3D shapes, masks, and properties of 
 
 ![Examples from the dataset](Figure1.jpg)
 
+### Updated for Blender 5.3
+
 # How to use
 
 ## Requirements
@@ -18,7 +20,7 @@ For more details, see the paper [Predicting 3D shapes, masks, and properties of 
 2. You can render on a CPU. A compatible GPU can speed up rendering.
 3. The project includes sample HDRI environments, object meshes, and PBR materials. For more variety, download HDRI environments from [Poly Haven](https://polyhaven.com/), objects from [ShapeNet](https://shapenet.org/), and PBR materials from [Vastexture](https://sites.google.com/view/infinitexture/home).
 
-## Run from Blender 5.3
+## Run from Blender
 
 Open [DatasetGeneration.blend](DatasetGeneration.blend) in Blender. Adjust the settings at the top of the embedded `main.py` script, then click **Run Script** in the Text Editor. The script runs `Generator.py` directly in your Blender session and saves each sample in a numbered folder under `Output/`.
 
